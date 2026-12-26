@@ -1,0 +1,24 @@
+// Écrit client/public/data/matches.json. Lancé par GitHub Actions avant chaque publication.
+import { mkdir, writeFile } from 'node:fs/promises'
+import { fetchAll } from './fetcher.js'
+
+let previous = null
+if (process.env.PREVIOUS_URL) {
+  try {
+    const res = await fetch(`${process.env.PREVIOUS_URL}?t=${Date.now()}`, { signal: AbortSignal.timeout(20_000) })
+    if (res.ok) previous = await res.json()
+    else console.log(`Pas de données publiées à reprendre (${res.status}).`)
+  } catch (e) { console.log(`Données publiées illisibles : ${e.message}`) }
+}
+
+const data = await fetchAll({ previous, force: process.env.FORCE === 'true' })
+const dir = new URL('../client/public/data/', import.meta.url)
+await mkdir(dir, { recursive: true })
+await writeFile(new URL('matches.json', dir), JSON.stringify(data))
+
+for (const s of data.sources) {
+  console.log(`${s.label} : ${s.status}, ${s.matches.length} matchs`)
+  const byPart = Object.groupBy(s.matches, (m) => m.part)
+  for (const [part, list] of Object.entries(byPart)) console.log(`   ${part} : ${list.length}`)
+  s.warnings.forEach((w) => console.log(`   attention, ${w}`))
+}

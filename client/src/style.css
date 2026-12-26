@@ -1,0 +1,42 @@
+:root {
+  color-scheme: light dark;
+  --board: #dfe6ea;
+  --row: #f3f6f7;
+  --ink: #17303a;
+  --soft: #4d6570;
+  --line: #c2ced4;
+  --tile: #17303a;
+  --tile-ink: #f6f3e4;
+  --live: #c8201f;
+  --foot: #1c7c4a;
+  --rugby: #9a4f14;
+  --volley: #1467b8;
+  --f1: #c8201f;
+  --esport: #6a3fc0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --board: #10242c;
+    --row: #183039;
+    --ink: #e6eef0;
+    --soft: #9db3bc;
+    --line: #2b4753;
+    --tile: #f6f3e4;
+    --tile-ink: #17303a;
+    --live: #ff7a6b;
+    --foot: #4fc286;
+    --rugby: #e59a55;
+    --volley: #6bb0f5;
+    --f1: #ff7a6b;
+    --esport: #b196f5;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--board); color: var(--ink); font: 400 1rem/1.4 Barlow, sans-serif; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--volley); outline-offset: 2px; }
+.foot { --sport: var(--foot); }
+.rugby { --sport: var(--rugby); }
+.volley { --sport: var(--volley); }
+.f1 { --sport: var(--f1); }
+.esport { --sport: var(--esport); }
