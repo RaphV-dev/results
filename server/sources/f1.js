@@ -43,13 +43,21 @@ async function jolpicaResults(s) {
 /** Essais libres et qualif sprint : seul OpenF1 les fournit. */
 function openF1() {
   const years = {}, meetings = {}
-  const get = async (path) => { const d = await getJson(`${OPENF1}/${path}`); await sleep(2100); return d }
+  // OpenF1 répond 404 quand il n'a aucune ligne : ce n'est pas une panne.
+  const get = async (path) => {
+    try { return await getJson(`${OPENF1}/${path}`) } catch (e) {
+      if (/404/.test(e.message)) return []
+      throw e
+    } finally { await sleep(2100) }
+  }
   return async (s) => {
     const list = (years[s._race.season] ??= await get(`sessions?year=${s._race.season}`))
     const found = list.find((x) => Math.abs(Date.parse(x.date_start) - Date.parse(s.start)) < 45 * 60_000)
     if (!found) return []
-    const drivers = (meetings[found.meeting_key] ??= await get(`drivers?meeting_key=${found.meeting_key}`))
     const rows = await get(`session_result?session_key=${found.session_key}`)
+    if (!rows.length) return []
+    if (!meetings[found.meeting_key]?.length) meetings[found.meeting_key] = await get(`drivers?session_key=${found.session_key}`)
+    const drivers = meetings[found.meeting_key]
     const best = (v) => (Array.isArray(v) ? v.filter((x) => x != null).at(-1) : v)
     return rows.filter((r) => r.position != null).sort((a, b) => a.position - b.position).map((r) => {
       const d = drivers.find((x) => x.driver_number === r.driver_number)
@@ -71,6 +79,7 @@ export async function fetchF1({ previous, now }) {
       await sleep(400)
       const sessions = data.MRData.RaceTable.Races.flatMap(sessionsOf)
         .filter((s) => Date.parse(s.start) > now - WINDOW.pastDays * DAY && Date.parse(s.start) < now + WINDOW.futureDays * DAY)
+      if (y > year && !data.MRData.RaceTable.Races.length) warn('calendrier pas encore publié')
       const errors = new Set()
       for (const s of sessions) {
         if (now < s._end) { s.status = now < Date.parse(s.start) ? 'scheduled' : 'live'; continue }
@@ -84,6 +93,8 @@ export async function fetchF1({ previous, now }) {
         } catch (e) { errors.add(`${s._endpoint ? 'résultats' : 'essais'} ${e.message}`) }
       }
       errors.forEach(warn)
+      const missing = sessions.filter((s) => s.status === 'finished' && !s.results.length)
+      if (missing.length) warn(`${missing.length} séances sans classement (${[...new Set(missing.map((s) => s.session))].join(', ')})`)
       return sessions.map(({ _end, _endpoint, _race, ...s }) => s)
     },
   })), previous)

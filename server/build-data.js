@@ -27,6 +27,6 @@ for (const s of data.sources) {
 if (process.env.GITHUB_ACTIONS) {
   for (const s of data.sources) {
     const lines = [`${s.status}, ${s.matches.length} matchs`, ...s.warnings]
-    console.log(`::notice title=${s.label}::${lines.join('%0A')}`)
+    console.log(`::notice title=${s.label.replaceAll(',', '%2C')}::${lines.join('%0A')}`)
   }
 }
