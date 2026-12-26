@@ -4,7 +4,7 @@ export const isoDay = (t) => new Date(t).toISOString().slice(0, 10)
 
 export async function getJson(url, headers = {}) {
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) })
+    const res = await fetch(url, { headers: { 'User-Agent': 'RaphV-results/1.0.0 (https://github.com/RaphV-dev/results)', ...headers }, signal: AbortSignal.timeout(20_000) })
     if (res.ok) return res.json()
     // Une seule nouvelle tentative : les quotas gratuits sont petits.
     if (attempt === 0 && (res.status === 429 || res.status >= 500)) {
