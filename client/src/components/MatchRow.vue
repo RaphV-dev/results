@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import Broadcasters from './Broadcasters.vue'
 import type { Match } from '../types'
 
 const props = defineProps<{ match: Match }>()
@@ -59,11 +60,9 @@ const hideBroken = (e: Event) => { (e.target as HTMLElement).style.visibility = 
         <span v-if="s.sets.length" class="sets"><span v-for="(p, n) in s.sets" :key="n">{{ p }}</span></span>
         <span v-if="s.score != null" class="tile">{{ s.score }}</span>
       </div>
-      <p v-if="details || (match.stream && match.status !== 'finished')" class="more">
-        <span>{{ details }}</span>
-        <a v-if="match.stream && match.status !== 'finished'" :href="match.stream" target="_blank" rel="noopener">Voir le stream</a>
-      </p>
+      <p v-if="details" class="more">{{ details }}</p>
     </template>
+    <Broadcasters v-if="match.status === 'scheduled' || match.status === 'live'" :match="match" />
   </li>
 </template>
 
@@ -90,8 +89,7 @@ p { margin: 0; }
 .tile.small { min-width: 26px; padding: 0 4px; font-size: 1.125rem; line-height: 26px; }
 .sets { display: flex; gap: 8px; color: var(--soft); font-variant-numeric: tabular-nums; font-size: .875rem; }
 .sets span { min-width: 1.2em; text-align: right; }
-.more { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: .875rem; color: var(--soft); }
-.more a { color: var(--ink); font-weight: 600; }
+.more { margin-top: 8px; font-size: .875rem; color: var(--soft); }
 .race { font: 700 1.375rem/1.15 'Barlow Condensed', sans-serif; }
 .place { font-size: .9375rem; color: var(--soft); }
 .podium { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }

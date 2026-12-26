@@ -1,3 +1,4 @@
+import { broadcastersFor } from './broadcasters.js'
 import { fetchFootball } from './sources/football.js'
 import { fetchHighlightly } from './sources/highlightly.js'
 import { fetchF1 } from './sources/f1.js'
@@ -24,5 +25,7 @@ export async function fetchAll({ env = process.env, previous = null, now = Date.
       return { ...base, ...old, status: 'error', matches: old?.matches ?? [], warnings: [e.message] }
     }
   }))
+  // Recalculé à chaque fois, y compris pour les matchs repris du cache.
+  for (const s of sources) s.matches = s.matches.map((m) => (m.sport === 'esport' ? m : { ...m, tv: broadcastersFor(m) }))
   return { generatedAt: new Date(now).toISOString(), sources }
 }

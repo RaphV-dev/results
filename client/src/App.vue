@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import CrownIcon from './components/CrownIcon.vue'
 import MatchRow from './components/MatchRow.vue'
 import type { Data, Match } from './types'
 
@@ -143,6 +144,7 @@ const updated = computed(() => data.value && new Date(data.value.generatedAt).to
       <ul><li v-for="w in warnings" :key="w">{{ w }}</li></ul>
     </details>
     <p v-if="updated">Mis à jour le {{ updated }}</p>
+    <p class="legend"><CrownIcon /> Abonnement payant. Diffuseurs en France, à titre indicatif.</p>
     <p>Données : football-data.org, Highlightly, Jolpica, OpenF1, PandaScore.</p>
   </footer>
 </template>
@@ -171,5 +173,6 @@ section ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
 .empty { margin: 32px 0; color: var(--soft); }
 footer { padding-block: 32px calc(32px + env(safe-area-inset-bottom)); font-size: .875rem; color: var(--soft); }
 summary { cursor: pointer; padding: 8px 0; }
+.legend { display: flex; align-items: center; gap: 6px; }
 footer ul { padding-left: 20px; }
 </style>

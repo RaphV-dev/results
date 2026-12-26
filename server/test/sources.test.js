@@ -4,6 +4,7 @@ import { fetchAll } from '../fetcher.js'
 import { normalize as foot } from '../sources/football.js'
 import { seasons, status } from '../sources/highlightly.js'
 import { lapTime } from '../sources/f1.js'
+import { broadcastersFor } from '../broadcasters.js'
 import { ESPORT } from '../config.js'
 
 const now = Date.parse('2026-12-26T12:00:00Z')
@@ -86,4 +87,13 @@ test('détails de format', () => {
   const rl = ESPORT.find((g) => g.game === 'rl').events
   assert.ok(rl.test('RLCS Boston Major 2026 Playoffs') && rl.test('RLCS Open 1 Europe 2026 Playoffs'))
   assert.ok(!rl.test('RLCS Open 1 Europe 2026 Swiss') && !rl.test('RLCS Open 1 North America Playoffs'))
+})
+
+test('diffuseurs', () => {
+  const tv = (sport, comp, home = 'x', start = '2027-03-01T20:00:00Z') => broadcastersFor({ sport, comp, start, home: { name: home }, away: { name: 'y' } }).map((b) => b.name)
+  assert.deepEqual(tv('foot', 'Ligue 1'), ['Ligue 1+'])
+  assert.deepEqual(tv('foot', 'Ligue des nations', 'France'), ['TF1'])
+  assert.deepEqual(tv('foot', 'Ligue des nations', 'Spain'), ["L'Équipe"])
+  assert.deepEqual(tv('rugby', 'European Rugby Champions Cup'), ['beIN Sports', 'France 2'])
+  assert.deepEqual(tv('foot', 'Ligue 1', 'x', '2027-08-20T20:00:00Z'), [])
 })

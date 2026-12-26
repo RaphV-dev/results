@@ -27,6 +27,16 @@ for (const s of data.sources) {
 if (process.env.GITHUB_ACTIONS) {
   for (const s of data.sources) {
     const lines = [`${s.status}, ${s.matches.length} matchs`, ...s.warnings]
+    if (s.id !== 'f1') {
+      const comps = Object.entries(Object.groupBy(s.matches, (m) => `${m.sport} ${m.game ?? m.comp}`)).map(([c, l]) => `${c} (${l.length})`)
+      lines.push(`Compétitions : ${comps.join(' ; ')}`)
+      const none = new Set(s.matches.filter((m) => m.status === 'scheduled' && m.tv && !m.tv.length).map((m) => m.comp))
+      if (none.size) lines.push(`Diffuseur inconnu : ${[...none].join(' ; ')}`)
+    }
+    if (s.id === 'esport') {
+      const urls = s.matches.flatMap((m) => (m.streams ?? []).map((x) => `${m.game} ${x.lang}${x.official ? '*' : ''} ${x.url}`))
+      lines.push(`Streams : ${[...new Set(urls)].slice(0, 90).join(' ; ')}`, `Sans stream : ${s.matches.filter((m) => !m.streams?.length).length}`)
+    }
     console.log(`::notice title=${s.label.replaceAll(',', '%2C')}::${lines.join('%0A')}`)
   }
 }

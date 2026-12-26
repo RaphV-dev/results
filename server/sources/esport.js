@@ -9,14 +9,15 @@ export function normalize(m, g) {
   const team = (t) => ({ name: t?.name ?? 'À déterminer', logo: t?.image_url ?? null })
   const pts = teams.map((t) => m.results?.find((r) => r.team_id === t.id)?.score)
   const status = STATUS[m.status] ?? 'scheduled'
-  const stream = m.streams_list?.find((s) => s.main && s.language === 'fr') ?? m.streams_list?.find((s) => s.language === 'fr') ?? m.streams_list?.find((s) => s.main)
+  const streams = (m.streams_list ?? []).filter((x) => /^https:\/\//.test(x.raw_url ?? ''))
+    .map((x) => ({ url: x.raw_url, lang: x.language ?? '', official: !!x.official, main: !!x.main }))
   return {
     id: `ps-${m.id}`, sport: 'esport', game: g.name,
     comp: [m.league?.name, m.serie?.full_name].filter(Boolean).join(' '), stage: m.tournament?.name ?? '',
     start: m.begin_at ?? m.scheduled_at, status, home: team(teams[0]), away: team(teams[1]),
     score: ['live', 'finished'].includes(status) && pts.length === 2 && pts.every((x) => x != null) ? pts : null,
     note: m.forfeit ? 'forfait' : null, format: m.number_of_games ? `BO${m.number_of_games}` : null,
-    stream: /^https:\/\//.test(stream?.raw_url ?? '') ? stream.raw_url : null,
+    streams,
   }
 }
 
