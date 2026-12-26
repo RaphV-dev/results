@@ -22,3 +22,11 @@ for (const s of data.sources) {
   for (const [part, list] of Object.entries(byPart)) console.log(`   ${part} : ${list.length}`)
   s.warnings.forEach((w) => console.log(`   attention, ${w}`))
 }
+
+// Bilan visible en haut de l'exécution, dans l'onglet Actions.
+if (process.env.GITHUB_ACTIONS) {
+  for (const s of data.sources) {
+    const lines = [`${s.status}, ${s.matches.length} matchs`, ...s.warnings]
+    console.log(`::notice title=${s.label}::${lines.join('%0A')}`)
+  }
+}
