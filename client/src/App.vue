@@ -1,17 +1,31 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import MatchRow from './components/MatchRow.vue'
-import type { Data, Match, Sport } from './types'
+import type { Data, Match } from './types'
 
-const SPORTS: { id: Sport | 'all'; label: string }[] = [
-  { id: 'all', label: 'Tout' }, { id: 'foot', label: 'Foot' }, { id: 'rugby', label: 'Rugby' },
-  { id: 'volley', label: 'Volley' }, { id: 'f1', label: 'F1' }, { id: 'esport', label: 'Esport' },
-]
-const SPORT_SOURCES: Record<string, string[]> = { foot: ['football', 'highlightly'], rugby: ['highlightly'], volley: ['highlightly'], f1: ['f1'], esport: ['esport'] }
+type Side = 'sport' | 'esport'
+const TABS: Record<Side, { id: string; label: string }[]> = {
+  sport: [
+    { id: 'all', label: 'Tout' }, { id: 'foot', label: 'Foot' }, { id: 'rugby', label: 'Rugby' },
+    { id: 'volley', label: 'Volley' }, { id: 'f1', label: 'F1' },
+  ],
+  // Les identifiants sont les noms de jeux définis dans server/config.js
+  esport: [
+    { id: 'all', label: 'Tout' }, { id: 'Valorant', label: 'Valorant' }, { id: 'LoL', label: 'LoL' },
+    { id: 'Rocket League', label: 'Rocket League' }, { id: 'CS2', label: 'CS2' }, { id: 'Call of Duty', label: 'Call of Duty' },
+  ],
+}
+const SPORT_SOURCES: Record<string, string[]> = { foot: ['football', 'highlightly'], rugby: ['highlightly'], volley: ['highlightly'], f1: ['f1'] }
 const PAGE = 60
 
-const saved = (() => { try { return localStorage.getItem('sport') } catch { return null } })()
-const sport = ref<Sport | 'all'>(SPORTS.find((s) => s.id === saved)?.id ?? 'all')
+const read = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
+const store = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* navigation privée */ } }
+const savedTab = (x: Side) => TABS[x].find((t) => t.id === read(`tab-${x}`))?.id ?? 'all'
+const side = ref<Side>(read('side') === 'esport' ? 'esport' : 'sport')
+// Chaque côté garde son propre onglet.
+const tabs = ref<Record<Side, string>>({ sport: savedTab('sport'), esport: savedTab('esport') })
+const tab = computed(() => tabs.value[side.value])
+const pick = (id: string) => { tabs.value[side.value] = id; store(`tab-${side.value}`, id) }
 const view = ref<'upcoming' | 'results'>('upcoming')
 const comp = ref('')
 const shown = ref(PAGE)
@@ -34,17 +48,18 @@ let timer: ReturnType<typeof setInterval>
 onMounted(() => { load(); timer = setInterval(load, 5 * 60_000); document.addEventListener('visibilitychange', onVisible) })
 onUnmounted(() => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) })
 
-watch(sport, (s) => { comp.value = ''; try { localStorage.setItem('sport', s) } catch { /* navigation privée */ } })
-watch([sport, view, comp], () => { shown.value = PAGE })
+watch(side, (x) => store('side', x))
+watch([side, tab], () => { comp.value = '' })
+watch([side, tab, view, comp], () => { shown.value = PAGE })
 
 // Un match reste « à venir » 6 h après son début si le score n'est pas encore arrivé.
 const isResult = (m: Match) => m.status === 'finished' || (m.status !== 'live' && Date.parse(m.start) < now.value - 6 * 3_600_000)
-const group = (m: Match) => m.game ?? m.comp
 
-const ofSport = computed(() => (data.value?.sources ?? []).flatMap((s) => s.matches).filter((m) => sport.value === 'all' || m.sport === sport.value))
-const comps = computed(() => [...new Set(ofSport.value.map(group))].sort((a, b) => a.localeCompare(b, 'fr')))
-const list = computed(() => ofSport.value
-  .filter((m) => (view.value === 'results') === isResult(m) && (!comp.value || group(m) === comp.value))
+const ofTab = computed(() => (data.value?.sources ?? []).flatMap((s) => s.matches).filter((m) =>
+  (m.sport === 'esport') === (side.value === 'esport') && (tab.value === 'all' || (m.game ?? m.sport) === tab.value)))
+const comps = computed(() => [...new Set(ofTab.value.map((m) => m.comp))].sort((a, b) => a.localeCompare(b, 'fr')))
+const list = computed(() => ofTab.value
+  .filter((m) => (view.value === 'results') === isResult(m) && (!comp.value || m.comp === comp.value))
   .sort((a, b) => (view.value === 'results' ? -1 : 1) * (Date.parse(a.start) - Date.parse(b.start))))
 const live = computed(() => view.value === 'upcoming' ? list.value.filter((m) => m.status === 'live') : [])
 
@@ -69,7 +84,7 @@ const days = computed(() => {
 const remaining = computed(() => list.value.length - live.value.length - shown.value)
 
 const problems = computed(() => (data.value?.sources ?? []).filter((s) =>
-  s.status !== 'ok' && (sport.value === 'all' || SPORT_SOURCES[sport.value]!.includes(s.id))))
+  s.status !== 'ok' && (side.value === 'esport' ? s.id === 'esport' : s.id !== 'esport' && (tab.value === 'all' || SPORT_SOURCES[tab.value]!.includes(s.id)))))
 const warnings = computed(() => (data.value?.sources ?? []).filter((s) => s.status !== 'missing-key').flatMap((s) => s.warnings))
 const updated = computed(() => data.value && new Date(data.value.generatedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))
 </script>
@@ -78,20 +93,23 @@ const updated = computed(() => data.value && new Date(data.value.generatedAt).to
   <header>
     <div class="top">
       <h1>Results</h1>
-      <p v-if="updated">Mis à jour le {{ updated }}</p>
+      <div class="switch">
+        <button :aria-pressed="side === 'sport'" @click="side = 'sport'">Sport</button>
+        <button :aria-pressed="side === 'esport'" @click="side = 'esport'">Esport</button>
+      </div>
     </div>
-    <nav aria-label="Sports">
-      <button v-for="s in SPORTS" :key="s.id" :class="s.id" :aria-pressed="sport === s.id" @click="sport = s.id">{{ s.label }}</button>
+    <nav :key="side" :aria-label="side === 'sport' ? 'Sports' : 'Jeux'">
+      <button v-for="t in TABS[side]" :key="t.id" :class="side === 'esport' ? 'esport' : t.id" :aria-pressed="tab === t.id" @click="pick(t.id)">{{ t.label }}</button>
     </nav>
   </header>
 
   <main>
     <div class="controls">
-      <div class="views">
+      <div class="switch">
         <button :aria-pressed="view === 'upcoming'" @click="view = 'upcoming'">À venir</button>
         <button :aria-pressed="view === 'results'" @click="view = 'results'">Résultats</button>
       </div>
-      <select v-if="comps.length > 1" v-model="comp" aria-label="Compétition ou jeu">
+      <select v-if="comps.length > 1" v-model="comp" aria-label="Compétition">
         <option value="">Toutes les compétitions</option>
         <option v-for="c in comps" :key="c">{{ c }}</option>
       </select>
@@ -124,6 +142,7 @@ const updated = computed(() => data.value && new Date(data.value.generatedAt).to
       <summary>Données manquantes ({{ warnings.length }})</summary>
       <ul><li v-for="w in warnings" :key="w">{{ w }}</li></ul>
     </details>
+    <p v-if="updated">Mis à jour le {{ updated }}</p>
     <p>Données : football-data.org, Highlightly, Jolpica, OpenF1, PandaScore.</p>
   </footer>
 </template>
@@ -131,18 +150,17 @@ const updated = computed(() => data.value && new Date(data.value.generatedAt).to
 <style scoped>
 header, main, footer { max-width: 720px; margin: 0 auto; padding-inline: 16px; }
 header { position: sticky; top: 0; z-index: 1; background: var(--board); padding-top: calc(12px + env(safe-area-inset-top)); }
-.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 h1 { margin: 0; font: 700 1.75rem/1 'Barlow Condensed', sans-serif; }
-.top p { margin: 0; font-size: .8125rem; color: var(--soft); }
 nav { display: flex; overflow-x: auto; scrollbar-width: none; margin: 8px -16px 0; padding-inline: 10px; border-bottom: 1px solid var(--line); }
 nav::-webkit-scrollbar { display: none; }
 nav button { flex: none; min-height: 44px; padding: 0 10px; border: 0; border-bottom: 4px solid transparent; background: none; color: var(--soft); font-weight: 600; cursor: pointer; }
 nav button:focus-visible { outline-offset: -3px; }
 nav button[aria-pressed=true] { color: var(--ink); border-color: var(--sport, var(--ink)); }
 .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-.views { display: flex; border: 1px solid var(--ink); border-radius: 4px; }
-.views button { min-height: 42px; padding: 0 16px; border: 0; background: none; font-weight: 600; cursor: pointer; }
-.views button[aria-pressed=true] { background: var(--ink); color: var(--board); }
+.switch { display: flex; border: 1px solid var(--ink); border-radius: 4px; }
+.switch button { min-height: 42px; padding: 0 16px; border: 0; background: none; font-weight: 600; cursor: pointer; }
+.switch button[aria-pressed=true] { background: var(--ink); color: var(--board); }
 select { flex: 1 1 180px; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--row); }
 h2 { margin: 24px 0 8px; font: 700 1.25rem/1.2 'Barlow Condensed', sans-serif; }
 h2.live { color: var(--live); }
